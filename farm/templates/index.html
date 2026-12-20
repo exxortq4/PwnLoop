@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PwnLoop — CTF automation</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">PL</div>
+      <div>
+        <div class="brand-name">PWNLOOP</div>
+        <div class="brand-sub">CTF automation · v{{ version }}</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav" aria-label="Основные разделы">
+      <button class="nav-item active" data-view="dashboard" aria-current="page">
+        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="10" rx="1.5"/>
+          <rect x="14" y="3" width="7" height="6" rx="1.5"/>
+          <rect x="3" y="17" width="7" height="4" rx="1.5"/>
+          <rect x="14" y="13" width="7" height="8" rx="1.5"/>
+        </svg>
+        Обзор
+      </button>
+      <button class="nav-item" data-view="exploits">
+        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>
+        </svg>
+        Эксплойты
+      </button>
+      <button class="nav-item" data-view="pages">
+        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6M8 12h8m-8 4h6"/>
+        </svg>
+        Страницы
+      </button>
+      <button class="nav-item" data-view="jobs">
+        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m3 6 1.5 1.5L8 4m-5 8 1.5 1.5L8 10m-5 8 1.5 1.5L8 16M12 6h9m-9 6h9m-9 6h9"/>
+        </svg>
+        Задачи
+      </button>
+      <button class="nav-item" data-view="flags">
+        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 22V4c6-5 10 5 16 0v11c-6 5-10-5-16 0"/>
+        </svg>
+        Флаги<span class="nav-badge" id="navFlagsBadge">0</span>
+      </button>
+      <button class="nav-item" data-view="logs">
+        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="3"/>
+          <path d="m6 9 3 3-3 3m6 0h5"/>
+        </svg>
+        Логи
+      </button>
+      <button class="nav-item" data-view="settings">
+        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 7h3m5 0h10M3 17h10m5 0h3"/>
+          <circle cx="8.5" cy="7" r="2.5"/>
+          <circle cx="15.5" cy="17" r="2.5"/>
+        </svg>
+        Настройки
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="side-block">
+        <div class="side-label">Воркеры</div>
+        <div class="side-value" id="sideWorkers">—</div>
+      </div>
+      <div class="side-block">
+        <div class="side-label">Изоляция</div>
+        <div class="side-value" id="sideIsolation">—</div>
+      </div>
+      <div class="side-block">
+        <div class="side-label">Инструменты</div>
+        <div class="tool-chips" id="sideTools"></div>
+      </div>
+      <div class="side-block">
+        <div class="side-label">Учебная лаба</div>
+        <div class="side-lab">
+          <button type="button" class="btn ghost small" id="btnLabToggle">Запустить лабу</button>
+          <a class="side-lab-link hidden" id="labLink" href="http://127.0.0.1:8081" target="_blank" rel="noopener">127.0.0.1:8081 ↗</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-title" id="topTitle">Обзор</div>
+        <div class="topbar-sub" id="topSub">—</div>
+      </div>
+      <div class="topbar-right">
+        <span class="pill" id="topRunPill">нет прогонов</span>
+        <span class="conn ok" id="connState">● online</span>
+      </div>
+    </header>
+
+    <div id="toast" class="toast"></div>
+
+    <section class="view active" id="view-dashboard">
+      <div class="card run-card">
+        <div class="card-head">
+          <h2>Новый прогон</h2>
+          <span class="hint">Укажите URL цели — ферма обойдёт сайт, соберёт страницы и прогонит по ним выбранные эксплойты</span>
+        </div>
+        <form id="runForm" class="run-form" autocomplete="off">
+          <div class="field grow">
+            <label for="targetUrl">URL цели</label>
+            <input name="target_url" id="targetUrl" type="url" placeholder="http://target.ctf:8080/" required spellcheck="false">
+          </div>
+          <div class="field w-sm">
+            <label for="runMaxPages">Страниц</label>
+            <input name="max_pages" id="runMaxPages" type="number" min="1" max="100000" placeholder="из настроек">
+          </div>
+          <div class="field w-sm">
+            <label for="runMaxDepth">Глубина</label>
+            <input name="max_depth" id="runMaxDepth" type="number" min="0" max="20" placeholder="из настроек">
+          </div>
+          <div class="run-actions">
+            <button type="submit" class="btn primary" id="btnStart">Запустить прогон</button>
+            <button type="button" class="btn danger hidden" id="btnStop">Остановить</button>
+          </div>
+          <div class="full">
+            <div class="field-label">Эксплойты для прогона</div>
+            <div class="exploit-picker" id="runExploits"></div>
+          </div>
+        </form>
+      </div>
+
+      <div class="stats-grid" id="statCards"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Активные задачи</h2>
+            <span class="hint" id="activeJobsHint"></span>
+          </div>
+          <div id="activeJobs" class="list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Последние флаги</h2>
+            <button class="link-btn" data-goto="flags">все флаги →</button>
+          </div>
+          <div id="recentFlags" class="list"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Прогоны</h2>
+          </div>
+          <div id="runsList" class="list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Лог</h2>
+            <button class="link-btn" data-goto="logs">полный лог →</button>
+          </div>
+          <div id="miniLog" class="mini-log"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-exploits">
+      <div class="view-grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Эксплойты</h2>
+            <span class="hint">Встроенные и пользовательские</span>
+          </div>
+          <div id="exploitsList" class="exploit-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 id="exploitFormTitle">Новый эксплойт</h2>
+            <button class="link-btn hidden" id="exCancelTop" type="button">сбросить</button>
+          </div>
+          <form id="exploitForm" class="form-stack" autocomplete="off">
+            <input type="hidden" id="exId">
+            <div class="field">
+              <label for="exName">Название</label>
+              <input id="exName" maxlength="120" required placeholder="Например: Проверка XSS в поиске">
+            </div>
+            <div class="field">
+              <label for="exDesc">Описание</label>
+              <input id="exDesc" maxlength="500" placeholder="Что делает эксплойт">
+            </div>
+            <div class="field">
+              <label for="exScope">Область запуска</label>
+              <select id="exScope">
+                <option value="host">host — один раз на корень цели</option>
+                <option value="page">page — для каждой найденной страницы</option>
+                <option value="params">params — для страниц с параметрами или формами</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="exCommand">Команда</label>
+              <textarea id="exCommand" rows="3" spellcheck="false" placeholder="tool --flag {url}"></textarea>
+              <div class="hint mono">{url} {host} {port} {scheme} {path} {query} {origin} {base_dir} {out_dir} {run_dir} {wordlist}</div>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="exTimeout">Таймаут, с</label>
+                <input id="exTimeout" type="number" min="5" max="86400" value="300">
+              </div>
+              <div class="field">
+                <label for="exMaxTargets">Лимит целей (0 = без лимита)</label>
+                <input id="exMaxTargets" type="number" min="0" max="5000" value="25">
+              </div>
+            </div>
+            <label class="check">
+              <input type="checkbox" id="exShell">
+              <span>Shell-режим (sh -lc; значения-плейсхолдеры подставляются в кавычках). Включайте только для доверенных команд.</span>
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="btn primary" id="exSubmit">Добавить эксплойт</button>
+              <button type="button" class="btn ghost hidden" id="exCancel">Сбросить</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-pages">
+      <div class="card">
+        <div class="card-head">
+          <h2>Найденные страницы</h2>
+          <div class="head-tools">
+            <select id="pagesRun" class="mini-select"></select>
+            <input id="pagesSearch" class="mini-input" placeholder="фильтр по URL…" spellcheck="false">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>URL</th><th>Код</th><th>Тип</th><th>Параметры</th><th>Формы</th><th>Глуб.</th></tr>
+            </thead>
+            <tbody id="pagesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-jobs">
+      <div class="card">
+        <div class="card-head">
+          <h2>Задачи эксплойтов</h2>
+          <div class="head-tools">
+            <select id="jobsRun" class="mini-select"></select>
+            <select id="jobsStatus" class="mini-select">
+              <option value="">все статусы</option>
+              <option value="queued">в очереди</option>
+              <option value="running">выполняется</option>
+              <option value="done">готово</option>
+              <option value="failed">ошибка</option>
+              <option value="timeout">таймаут</option>
+              <option value="stopped">остановлено</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>#</th><th>Эксплойт</th><th>Цель</th><th>Статус</th><th>Время</th><th>Флаги</th><th></th></tr>
+            </thead>
+            <tbody id="jobsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-flags">
+      <div class="card">
+        <div class="card-head">
+          <div class="tabs">
+            <button class="tab active" data-flagstab="flags">Флаги</button>
+            <button class="tab" data-flagstab="history">История</button>
+          </div>
+          <div class="head-tools" id="flagsTools">
+            <input id="flagsSearch" class="mini-input" placeholder="поиск по флагу…" spellcheck="false">
+            <select id="flagsStatus" class="mini-select">
+              <option value="">все статусы</option>
+              <option value="new">новый</option>
+              <option value="queued">в очереди</option>
+              <option value="submitting">отправляется</option>
+              <option value="accepted">принят</option>
+              <option value="rejected">отклонён</option>
+              <option value="error">ошибка</option>
+              <option value="dry_run">dry-run</option>
+            </select>
+            <button class="btn ghost small" id="btnSubmitPending">Отправить неотправленные</button>
+          </div>
+        </div>
+
+        <div id="flagsTabFlags">
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Флаг</th><th>Статус</th><th>Источник</th><th>Найден</th><th>Попытки</th><th>Ответ платформы</th><th></th></tr>
+              </thead>
+              <tbody id="flagsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="flagsTabHistory" class="hidden">
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Время</th><th>Флаг</th><th>Действие</th><th>Детали</th></tr>
+              </thead>
+              <tbody id="flagHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-logs">
+      <div class="card">
+        <div class="card-head">
+          <h2>Логи</h2>
+          <div class="head-tools">
+            <select id="logsRun" class="mini-select"></select>
+            <select id="logsLevel" class="mini-select">
+              <option value="all">все уровни</option>
+              <option value="debug">debug</option>
+              <option value="info">info</option>
+              <option value="success">success</option>
+              <option value="warn">warn</option>
+              <option value="error">error</option>
+            </select>
+            <label class="check inline"><input type="checkbox" id="logsAuto" checked> <span>автообновление</span></label>
+            <button class="btn ghost small" id="logsClear" type="button">очистить экран</button>
+          </div>
+        </div>
+        <div id="logsBox" class="logs-box"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-settings">
+      <div class="tabs settings-tabs" role="tablist" aria-label="Разделы настроек">
+        {% for key, title in [('competition', 'Соревнование'), ('scope', 'Безопасность'),
+            ('patterns', 'Шаблоны'), ('submission', 'Отправка'), ('crawler', 'Краулер'),
+            ('runner', 'Воркеры'), ('isolation', 'Изоляция'), ('tools', 'Инструменты')] %}
+        <button type="button" class="tab{{ ' active' if loop.first }}" role="tab"
+                id="tab-{{ key }}" aria-controls="settings-{{ key }}"
+                aria-selected="{{ 'true' if loop.first else 'false' }}"
+                tabindex="{{ 0 if loop.first else -1 }}">{{ title }}</button>
+        {% endfor %}
+      </div>
+      <form id="settingsForm" class="settings-form" autocomplete="off" novalidate>
+        <fieldset id="settingsFields" disabled>
+        <div class="card" role="tabpanel" id="settings-competition" aria-labelledby="tab-competition">
+          <div class="card-head"><h2>Соревнование</h2></div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="setCompName">Название соревнования</label>
+              <input id="setCompName" data-setting="competition.name" type="text">
+            </div>
+            <div class="field">
+              <label for="setCompTeam">Команда</label>
+              <input id="setCompTeam" data-setting="competition.team" type="text">
+            </div>
+          </div>
+        </div>
+
+        <div class="card" role="tabpanel" id="settings-scope" aria-labelledby="tab-scope" hidden>
+          <div class="card-head"><h2>Область и безопасность</h2></div>
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="setScopeHosts">Разрешённые хосты (scope), по одному на строку</label>
+              <textarea id="setScopeHosts" data-setting="scope.hosts" data-type="list" rows="2" spellcheck="false" placeholder="ctf.example.com&#10;10.10.10.5"></textarea>
+            </div>
+            <label class="check span-2">
+              <input type="checkbox" data-setting="scope.require_scope" data-type="bool">
+              <span>Запускать прогоны только по хостам из списка выше (жёсткий scope)</span>
+            </label>
+          </div>
+          <div class="notice">Ферма предназначена только для CTF-соревнований и авторизованных целей. Краулер не выходит за пределы хоста цели (если не включён обход поддоменов), не открывает ссылки с logout/delete и передаёт только разрешённые хосты.</div>
+        </div>
+
+        <div class="card" role="tabpanel" id="settings-patterns" aria-labelledby="tab-patterns" hidden>
+          <div class="card-head"><h2>Шаблоны флагов</h2></div>
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="setPatterns">Шаблоны флагов (regex, по одному на строку)</label>
+              <textarea id="setPatterns" data-setting="flags.patterns" data-type="lines" rows="5" spellcheck="false" required></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" role="tabpanel" id="settings-submission" aria-labelledby="tab-submission" hidden>
+          <div class="card-head"><h2>Отправка флагов</h2></div>
+          <div class="form-grid">
+            <label class="check"><input type="checkbox" data-setting="flags.submit_enabled" data-type="bool"> <span>Автоматически отправлять найденные флаги</span></label>
+            <label class="check"><input type="checkbox" data-setting="flags.submit_dry_run" data-type="bool"> <span>Dry-run: не отправлять автоматически (только фиксировать попытки)</span></label>
+            <div class="field span-2">
+              <label for="setSubmitUrl">URL отправки флага</label>
+              <input id="setSubmitUrl" data-setting="flags.submit_url" type="text" placeholder="https://ctf.example.com/api/submit" spellcheck="false">
+            </div>
+            <div class="field">
+              <label>Метод</label>
+              <select data-setting="flags.submit_method">
+                <option value="POST">POST</option>
+                <option value="GET">GET</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Формат тела / параметра</label>
+              <select data-setting="flags.submit_format">
+                <option value="json">json — {"flag": "..."}</option>
+                <option value="form">form — flag=...</option>
+                <option value="query">query — ?flag=...</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Имя поля</label>
+              <input data-setting="flags.submit_field" type="text" placeholder="flag">
+            </div>
+            <div class="field">
+              <label>Regex успешного ответа</label>
+              <input data-setting="flags.success_regex" type="text" spellcheck="false">
+            </div>
+            <div class="field">
+              <label>Заголовок авторизации (имя)</label>
+              <input data-setting="flags.auth_header" type="text" placeholder="Authorization / X-Token" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="authValue">Значение заголовка авторизации</label>
+              <input id="authValue" type="password" autocomplete="new-password" spellcheck="false">
+              <label class="check hidden" id="authClearLabel"><input id="authClear" type="checkbox"> Удалить сохранённое значение</label>
+            </div>
+            <div class="field">
+              <label>Повторы при сетевых ошибках</label>
+              <input data-setting="flags.submit_retries" data-type="int" type="number" min="0" max="10">
+            </div>
+            <div class="field">
+              <label>Пауза между отправками, с</label>
+              <input data-setting="flags.submit_delay" data-type="float" type="number" min="0" max="600" step="0.1">
+            </div>
+            <div class="field">
+              <label>Таймаут запроса отправки, с</label>
+              <input data-setting="flags.submit_timeout" data-type="int" type="number" min="1" max="120">
+            </div>
+            <label class="check"><input type="checkbox" data-setting="flags.verify_ssl" data-type="bool"> <span>Проверять SSL-сертификат платформы</span></label>
+          </div>
+        </div>
+
+        <div class="card" role="tabpanel" id="settings-crawler" aria-labelledby="tab-crawler" hidden>
+          <div class="card-head"><h2>Краулер</h2></div>
+          <div class="form-grid">
+            <div class="field"><label>Максимум страниц</label><input data-setting="crawler.max_pages" data-type="int" type="number" min="1" max="100000"></div>
+            <div class="field"><label>Максимальная глубина</label><input data-setting="crawler.max_depth" data-type="int" type="number" min="0" max="20"></div>
+            <div class="field"><label>Потоков краулинга</label><input data-setting="crawler.concurrency" data-type="int" type="number" min="1" max="32"></div>
+            <div class="field"><label>Таймаут запроса, с</label><input data-setting="crawler.timeout" data-type="int" type="number" min="1" max="120"></div>
+            <div class="field"><label>Пауза между запросами, с</label><input data-setting="crawler.request_delay" data-type="float" type="number" min="0" max="60" step="0.1"></div>
+            <div class="field"><label>Максимальный размер ответа, байт</label><input data-setting="crawler.max_body_bytes" data-type="int" type="number" min="1" max="50000000"></div>
+            <div class="field span-2"><label>User-Agent</label><input data-setting="crawler.user_agent" type="text" spellcheck="false"></div>
+            <label class="check"><input type="checkbox" data-setting="crawler.scan_js" data-type="bool"> <span>Сканировать JS-файлы и искать эндпоинты</span></label>
+            <label class="check"><input type="checkbox" data-setting="crawler.follow_subdomains" data-type="bool"> <span>Обходить поддомены цели</span></label>
+            <label class="check"><input type="checkbox" data-setting="crawler.verify_ssl" data-type="bool"> <span>Проверять SSL-сертификат цели</span></label>
+          </div>
+        </div>
+
+        <div class="card" role="tabpanel" id="settings-runner" aria-labelledby="tab-runner" hidden>
+          <div class="card-head"><h2>Воркеры</h2></div>
+          <div class="form-grid">
+            <div class="field"><label>Воркеров (применяется при следующем запуске)</label><input data-setting="runner.workers" data-type="int" type="number" min="1" max="32"></div>
+            <div class="field"><label>Таймаут задачи по умолчанию, с</label><input data-setting="runner.default_timeout" data-type="int" type="number" min="5" max="86400"></div>
+            <div class="field"><label>Лимит захвата вывода, КБ</label><input data-setting="runner.max_output_kb" data-type="int" type="number" min="1" max="5120"></div>
+          </div>
+        </div>
+
+        <div class="card" role="tabpanel" id="settings-isolation" aria-labelledby="tab-isolation" hidden>
+          <div class="card-head"><h2>Изоляция</h2></div>
+          <div class="form-grid">
+            <div class="field"><label>Лимит размера файлов (RLIMIT_FSIZE), МБ</label><input data-setting="isolation.fsize_mb" data-type="int" type="number" min="1" max="10240"></div>
+            <div class="field">
+              <label>Режим изоляции</label>
+              <select data-setting="isolation.mode">
+                <option value="subprocess">subprocess — процесс в песочнице (rlimit, своя сессия, пустое окружение)</option>
+                <option value="docker">docker — контейнер на задачу</option>
+              </select>
+            </div>
+            <div class="field"><label>Docker-образ</label><input data-setting="isolation.docker_image" type="text" spellcheck="false"></div>
+            <div class="field"><label>Лимит памяти контейнера</label><input data-setting="isolation.mem_limit" type="text" placeholder="512m"></div>
+            <div class="field"><label>Лимит CPU контейнера</label><input data-setting="isolation.cpus" type="text" placeholder="1.0"></div>
+            <div class="field"><label>Лимит процессов контейнера (pids)</label><input data-setting="isolation.pids_limit" data-type="int" type="number" min="16" max="10000"></div>
+          </div>
+          <div class="notice">В режиме <b>subprocess</b> каждая задача запускается без shell, с очищенным окружением, отдельным рабочим каталогом, таймаутом, лимитами CPU/FSIZE и убийством всей группы процессов при остановке. Для docker-режима соберите образ из <span class="mono">docker/Dockerfile</span>.</div>
+        </div>
+
+        <div class="card" role="tabpanel" id="settings-tools" aria-labelledby="tab-tools" hidden>
+          <div class="card-head"><h2>Аргументы инструментов</h2></div>
+          <div class="form-grid">
+            <div class="field span-2"><label>nmap</label><input data-setting="tools.nmap.args" type="text" spellcheck="false"></div>
+            <div class="field span-2"><label>sqlmap</label><input data-setting="tools.sqlmap.args" type="text" spellcheck="false"></div>
+            <div class="field span-2"><label>nikto</label><input data-setting="tools.nikto.args" type="text" spellcheck="false"></div>
+            <div class="field span-2"><label>nuclei</label><input data-setting="tools.nuclei.args" type="text" spellcheck="false"></div>
+            <div class="field span-2"><label>ffuf</label><input data-setting="tools.ffuf.args" type="text" spellcheck="false"></div>
+            <div class="field span-2"><label>ffuf — словарь (относительно папки проекта)</label><input data-setting="tools.ffuf.wordlist" type="text" spellcheck="false"></div>
+            <div class="field span-2"><label>dalfox</label><input data-setting="tools.dalfox.args" type="text" spellcheck="false"></div>
+          </div>
+        </div>
+
+        </fieldset>
+        <div class="settings-actions">
+          <button type="submit" class="btn primary" id="settingsSave" disabled>Сохранить изменения</button>
+          <button type="button" class="btn ghost" id="settingsReload">Перезагрузить</button>
+          <span class="hint" id="settingsStatus" role="status"></span>
+        </div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<div class="modal hidden" id="jobModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="jobModalTitle">Задача</div>
+        <div class="modal-meta" id="jobMeta"></div>
+      </div>
+      <button class="btn ghost small" id="jobModalClose" type="button">Закрыть</button>
+    </div>
+    <pre class="job-output" id="jobOutput"></pre>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script src="{{ url_for('static', filename='navigation.js') }}"></script>
+</body>
+</html>
